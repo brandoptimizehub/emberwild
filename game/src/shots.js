@@ -27,9 +27,12 @@ function select(game, id) {
 }
 
 /** Run the rules for `seconds`, the hand given by `steer(t)` returning a partial command. */
-function play(game, renderer, seconds, steer) {
+function play(game, renderer, seconds, steer, until = () => false) {
+  // A day-three castaway has long since met the first goals: resume the tracker there quietly.
+  game.objectives.restore(game, 4);
+  game.effects.toasts.length = 0;
   const steps = Math.round(seconds / STEP);
-  for (let i = 0; i < steps; i += 1) {
+  for (let i = 0; i < steps && !until(); i += 1) {
     const cmd = { ...idleCommand(), mx: game.player.x + 40, my: game.player.y, ...steer(i * STEP) };
     game.step(STEP, cmd);
     renderer.updateCamera(STEP, cmd.mx, cmd.my, i === 0);
@@ -82,13 +85,13 @@ export function stageShot(name, game, renderer) {
     game.creatures.push(boar);
     game.creatures.push(makeCreature('hare', p.x - 160, p.y - 90, game.rng));
     play(game, renderer, 0.9, () => ({ mx: tree ? tree.x : p.x + 30, my: tree ? tree.y - 10 : p.y, primary: true }));
-    return { ui: { craftOpen: true, mouse: null } };
+    return { ui: { staged: true, craftOpen: true, mouse: null } };
   }
 
   if (name === 'dusk') {
     game.clock.time = DAY_LENGTH * 0.585;
     game.weather.force('drizzle');
-    give(game, [['wall', 5], ['torch', 1], ['spear', 1], ['wood', 11], ['cooked', 3], ['fiber', 4], ['hide', 1], ['stone', 6]]);
+    give(game, [['wall', 5], ['torch', 1], ['spear', 1], ['wood', 11], ['cooked', 3], ['fiber', 4], ['axe', 1], ['stone', 6]]);
     select(game, 'wall');
     const base = snapToTile(camp.x, camp.y);
     game.structures.push(makeStructure('campfire', base.x, base.y));
@@ -107,13 +110,13 @@ export function stageShot(name, game, renderer) {
     game.effects.toast('Crafted Palisade ×2', '#b8f28a');
     game.effects.banner('Dusk', 'The light is failing. Tend your fire');
     game.effects.bannerText.life = 2.6;
-    return { ui: { craftOpen: false, mouse: null } };
+    return { ui: { staged: true, craftOpen: false, mouse: null } };
   }
 
   if (name === 'storm') {
     game.clock.time = DAY_LENGTH * 0.86;
     game.weather.force('squall');
-    give(game, [['torch', 1], ['spear', 1], ['ember', 3], ['wood', 7], ['meat', 2], ['stone', 4], ['lantern', 1], ['hide', 2]]);
+    give(game, [['torch', 1], ['spear', 1], ['ember', 3], ['wood', 7], ['meat', 2], ['stone', 4], ['lantern', 1], ['pick', 1]]);
     select(game, 'torch');
     game.inventory.slots[game.inventory.selected].life = TORCH_LIFE * 0.6;
     game.structures.push(makeStructure('lantern', camp.x - 120, camp.y - 40));
@@ -128,7 +131,7 @@ export function stageShot(name, game, renderer) {
     }
     play(game, renderer, 2.2, (t) => ({ mx: p.x + 120, my: p.y + 60, ax: t < 1 ? -0.4 : 0, ay: t < 1 ? -0.3 : 0 }));
     game.weather.flash = 0.35;
-    return { ui: { craftOpen: false, mouse: null } };
+    return { ui: { staged: true, craftOpen: false, mouse: null } };
   }
 
   // The cover: night three at a walled camp, the fire high, the gloam closing in.
@@ -137,25 +140,32 @@ export function stageShot(name, game, renderer) {
   give(game, [['spear', 1], ['torch', 1], ['axe', 1], ['wood', 12], ['cooked', 4], ['stone', 7], ['ember', 2], ['fiber', 5]]);
   select(game, 'spear');
   const fire = makeStructure('campfire', camp.x, camp.y);
-  fire.fuel = 110;
+  fire.fuel = 38;
   game.structures.push(fire);
   game.structures.push(makeStructure('shelter', camp.x - 70, camp.y - 46));
   // A palisade arc on the camp's east side, with a gap the spikes guard.
   for (const [tx, ty] of [[2, -3], [3, -2], [3, -1], [3, 1], [3, 2], [2, 3]]) game.structures.push(makeStructure('wall', camp.x + tx * 32, camp.y + ty * 32));
   game.structures.push(makeStructure('spikes', camp.x + 96, camp.y));
   game.structures.push(makeStructure('spikes', camp.x - 96, camp.y + 64));
-  p.x = camp.x + 34;
-  p.y = camp.y + 34;
+  // The fire is burning low; the castaway holds the gap in the palisade with a spear.
+  p.x = camp.x + 132;
+  p.y = camp.y + 4;
   p.hunger = 58;
-  p.warmth = 82;
+  p.warmth = 74;
   p.health = 72;
-  const pack = [[235, -20], [-210, 70], [150, 150], [-90, -150]];
-  for (const [dx, dy] of pack) game.creatures.push(makeCreature('stalker', camp.x + dx, camp.y + dy, game.rng));
-  const lunger = game.creatures[game.creatures.length - 3];
-  play(game, renderer, 2.4, (t) => {
-    const target = lunger.alive ? lunger : game.creatures.find((c) => c.kind === 'stalker') || p;
-    return { mx: target.x, my: target.y, primary: t > 1.7 };
-  });
+  const pack = [[300, 10], [470, 170], [440, -170], [120, 260]];
+  const stalkers = pack.map(([dx, dy]) => makeCreature('stalker', camp.x + dx, camp.y + dy, game.rng));
+  game.creatures.push(...stalkers);
+  const lunger = stalkers[0];
+  // Play until the spear lands, then let the blow's sparks fly for a few frames.
+  let landed = -1;
+  let frame = 0;
+  play(game, renderer, 4, () => {
+    frame += 1;
+    if (landed < 0 && lunger.hp < lunger.maxHp && lunger.alive) landed = frame;
+    const near = (lunger.x - p.x) ** 2 + (lunger.y - p.y) ** 2 < 80 * 80;
+    return { mx: lunger.x, my: lunger.y, primary: near && landed < 0 };
+  }, () => landed > 0 && frame - landed >= 5);
   void RECIPES;
-  return { ui: { craftOpen: false, mouse: null } };
+  return { ui: { staged: true, craftOpen: false, mouse: null } };
 }

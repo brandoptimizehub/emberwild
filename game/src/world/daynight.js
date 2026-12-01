@@ -50,7 +50,7 @@ export class DayClock {
     if (f < PHASES.dusk) return 0.06 + Math.max(0, (f - 0.45) / 0.1) * 0.12;
     if (f < PHASES.night) return lerp(0.18, 0.82, (f - PHASES.dusk) / (PHASES.night - PHASES.dusk));
     const mid = (f - PHASES.night) / (1 - PHASES.night);
-    return 0.86 + Math.sin(mid * Math.PI) * 0.07;
+    return 0.8 + Math.sin(mid * Math.PI) * 0.06;
   }
 
   /** The tint of the dark overlay: rose at dawn, amber at dusk, deep indigo at night. */

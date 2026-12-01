@@ -13,6 +13,7 @@ import { Inventory } from '../systems/inventory.js';
 import { ITEMS, RECIPES, canAfford } from '../systems/items.js';
 import { tickSurvival } from '../systems/survival.js';
 import { Effects } from './effects.js';
+import { Objectives } from '../systems/objectives.js';
 
 const BUCKET = 4 * TILE;
 const BUCKETS_X = Math.ceil(MAP_W / 4);
@@ -53,6 +54,7 @@ export class Game {
     this.ghost = null;
     this.target = null;
     this.stats = { gathered: 0, crafted: 0, built: 0, slain: 0, nights: 0 };
+    this.objectives = new Objectives();
     this.spawnTimer = 2;
     this.wildlifeTimer = 0;
     this.over = false;
@@ -197,6 +199,8 @@ export class Game {
     p.sheltered = this.structures.some((s) => s.kind === 'shelter' && dist2(p.x, p.y, s.x, s.y) < 26 * 26);
     p.nearFire = fireNear;
     this.warning = tickSurvival(p, dt, { night: this.clock.isNight || this.clock.phase === 'dusk', rain: this.weather.rain, nearFire: fireNear, sheltered: p.sheltered, torch: this.holdingTorch });
+    const goal = this.objectives.update(this);
+    if (goal) fx.toast(goal, '#ffd86b'), fx.sound('dawn', p.x, p.y, 0.5);
     if (p.dead && !this.over) this.die(this.warning === 'freezing' ? 'the cold' : this.warning === 'starving' ? 'hunger' : this.cause || 'the gloam');
     fx.update(dt);
   }

@@ -46,6 +46,7 @@ export function drawHud(ctx, w, h, game, ui, time) {
   drawMinimap(ctx, w, h, game, ui.minimap, s);
   if (ui.craftOpen) rows.push(...drawCraftPanel(ctx, h, game, ui, s, time));
   else {
+    drawGoals(ctx, game, s);
     panel(ctx, 14 * s, 160 * s, 132 * s, 32 * s, 0.6);
     text(ctx, "[C]  Craft", 30 * s, 176 * s, 14 * s);
   }
@@ -207,6 +208,37 @@ function drawHotbar(ctx, w, h, game, s, time) {
     const def = ITEMS[held.id];
     const how = def.kind === 'food' ? 'Right click to eat' : def.kind === 'build' ? 'Right click to build' : def.kind === 'tool' ? 'Left click to use' : 'Material';
     text(ctx, `${def.name}  ·  ${how}`, w / 2, y0 - 22 * s, 13 * s, '#ffe7b0', 'center');
+  }
+}
+
+/** The goal tracker: the active goal with its progress, an urgent hint, and what comes next. */
+function drawGoals(ctx, game, s) {
+  const obj = game.objectives;
+  if (!obj) return;
+  const cur = obj.current;
+  const next = obj.list.slice(1, 3);
+  const x = 14 * s;
+  const y = 202 * s;
+  const w = 300 * s;
+  const hgt = (cur.hint ? 92 : 72) * s + next.length * 18 * s;
+  panel(ctx, x, y, w, hgt, 0.72);
+  text(ctx, 'GOAL', x + 14 * s, y + 16 * s, 11 * s, '#ffcf6b');
+  text(ctx, `${obj.done} done`, x + w - 14 * s, y + 16 * s, 10 * s, 'rgba(245,230,196,0.55)', 'right', 'normal');
+  text(ctx, cur.text, x + 14 * s, y + 36 * s, 14 * s, '#f5e6c4');
+  const v = Math.min(1, cur.have / Math.max(1, cur.need));
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(x + 14 * s, y + 50 * s, w - 66 * s, 6 * s);
+  ctx.fillStyle = '#b8f28a';
+  ctx.fillRect(x + 14 * s, y + 50 * s, (w - 66 * s) * v, 6 * s);
+  text(ctx, `${Math.min(cur.have, cur.need)}/${cur.need}`, x + w - 14 * s, y + 53 * s, 11 * s, '#cfe7a0', 'right');
+  let ly = y + 72 * s;
+  if (cur.hint) {
+    text(ctx, cur.hint, x + 14 * s, ly, 11 * s, '#ffb35a', 'left');
+    ly += 20 * s;
+  }
+  for (const g of next) {
+    text(ctx, `›  ${g.text}`, x + 14 * s, ly, 11 * s, 'rgba(245,230,196,0.55)', 'left', 'normal');
+    ly += 18 * s;
   }
 }
 

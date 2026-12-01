@@ -121,7 +121,7 @@ export class Renderer {
     const s = Math.max(0.8, Math.min(1.5, h / 720));
     if (!ui.title && !g.over) {
       this.drawThreatMarkers(ctx, g, s, time);
-      drawTargetHint(ctx, g, (x, y) => this.toScreen(x, y), s);
+      if (!ui.staged) drawTargetHint(ctx, g, (x, y) => this.toScreen(x, y), s);
     }
     this.drawVignettes(ctx, g, w, h);
     if (!ui.title) this.craftRows = drawHud(ctx, w, h, g, { ...ui, minimap: this.terrain.minimapCanvas() }, time);
