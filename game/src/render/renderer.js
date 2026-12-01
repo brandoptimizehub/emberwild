@@ -92,10 +92,10 @@ export class Renderer {
     for (const s of g.structures) things.push({ y: s.y + (s.kind === 'spikes' ? -20 : 0), draw: () => drawStructure(ctx, s, time) });
     for (const c of g.creatures) things.push({ y: c.y, draw: () => drawCreature(ctx, c, time) });
     const held = g.inventory.held;
-    if (!g.over) things.push({ y: g.player.y, draw: () => drawPlayer(ctx, g.player, held && held.id, time) });
+    if (!g.over) things.push({ y: g.player.y, draw: () => this.scaled(ctx, g.player, () => drawPlayer(ctx, g.player, held && held.id, time)) });
     things.sort((a, b) => a.y - b.y);
     for (const t of things) t.draw();
-    if (!g.over && held && held.id === 'torch') drawTorchFlame(ctx, g.player, time);
+    if (!g.over && held && held.id === 'torch') this.scaled(ctx, g.player, () => drawTorchFlame(ctx, g.player, time));
 
     if (g.ghost && !ui.title) {
       drawStructure(ctx, g.ghost, time, 0.55);
@@ -107,8 +107,9 @@ export class Renderer {
     }
     this.drawParticles(ctx, g, false);
 
-    // The dark, then what glows through it.
+    // Cloud shadows by day, the dark by night, then what glows through it.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.lighting.drawCloudShadows(ctx, w, h, this.cam.x * z, this.cam.y * z, z, time, g.clock.darkness, g.weather);
     this.lighting.draw(ctx, w, h, (x, y) => this.toScreen(x + sx / z, y + sy / z), z, g.clock, g.weather, g.lights, time);
     ctx.setTransform(z, 0, 0, z, w / 2 - this.cam.x * z + sx, h / 2 - this.cam.y * z + sy);
     for (const c of g.creatures) if (c.kind === 'stalker') drawStalkerGlow(ctx, c, time);
@@ -124,6 +125,16 @@ export class Renderer {
     }
     this.drawVignettes(ctx, g, w, h);
     if (!ui.title) this.craftRows = drawHud(ctx, w, h, g, { ...ui, minimap: this.terrain.minimapCanvas() }, time);
+  }
+
+  /** Draw the castaway a touch larger than life, so they read at a glance. */
+  scaled(ctx, p, draw) {
+    ctx.save();
+    ctx.translate(p.x, p.y + 8);
+    ctx.scale(1.25, 1.25);
+    ctx.translate(-p.x, -p.y - 8);
+    draw();
+    ctx.restore();
   }
 
   drawParticles(ctx, g, glowing) {
@@ -190,7 +201,8 @@ export class Renderer {
     const cold = g.player.warmth < 25 ? (25 - g.player.warmth) / 25 : 0;
     const low = g.player.health < 25 ? (25 - g.player.health) / 25 * 0.5 : 0;
     const red = Math.max(hurt * 0.6, low);
-    for (const [amount, color] of [[red, '200,20,20'], [cold * 0.7, '150,210,255']]) {
+    // A constant soft frame of shadow, for a lantern-lit, storybook mood.
+    for (const [amount, color] of [[0.38, '8,6,14'], [red, '200,20,20'], [cold * 0.7, '150,210,255']]) {
       if (amount <= 0.01) continue;
       const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.7);
       grad.addColorStop(0, `rgba(${color},0)`);

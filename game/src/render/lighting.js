@@ -61,6 +61,21 @@ export class Lighting {
     ctx.restore();
   }
 
+  /** Soft cloud shadows sliding over the island with the wind; strongest at noon under broken sky. */
+  drawCloudShadows(ctx, w, h, camX, camY, zoom, time, darkness, weather) {
+    const amount = (1 - Math.min(1, darkness * 1.6)) * (0.55 + weather.rain * 0.3);
+    if (amount <= 0.02) return;
+    if (!this.clouds) this.clouds = makeCloudTexture();
+    const tw = this.clouds.width * zoom;
+    const drift = time * (10 + weather.wind * 30);
+    const ox = -((camX * 1 - drift + 100000) % tw) - tw;
+    const oy = -((camY * 1 - drift * 0.4 + 100000) % tw) - tw;
+    ctx.save();
+    ctx.globalAlpha = amount;
+    for (let y = oy; y < h; y += tw) for (let x = ox; x < w; x += tw) ctx.drawImage(this.clouds, x, y, tw, tw);
+    ctx.restore();
+  }
+
   /** Drifting fog banks, slanted rain with splashes, and the white of a lightning strike. */
   drawWeather(ctx, w, h, weather, camX, camY, time, dt, darkness = 0) {
     if (weather.fog > 0.02) {
@@ -103,6 +118,34 @@ export class Lighting {
       ctx.fillRect(0, 0, w, h);
     }
   }
+}
+
+/** A tileable texture of a few large, soft, dark-blue cloud shadows. */
+function makeCloudTexture() {
+  const size = 900;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 5; i += 1) {
+    const cx = rnd() * size;
+    const cy = rnd() * size;
+    for (let k = 0; k < 6; k += 1) {
+      const x = cx + (rnd() - 0.5) * 220;
+      const y = cy + (rnd() - 0.5) * 120;
+      const r = 90 + rnd() * 90;
+      for (const [dx, dy] of [[0, 0], [size, 0], [-size, 0], [0, size], [0, -size]]) {
+        const grad = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        grad.addColorStop(0, 'rgba(10,20,40,0.13)');
+        grad.addColorStop(1, 'rgba(10,20,40,0)');
+        g.fillStyle = grad;
+        g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+      }
+    }
+  }
+  return c;
 }
 
 /** A tileable texture of soft white fog blobs. */

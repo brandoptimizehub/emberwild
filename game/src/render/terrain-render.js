@@ -145,7 +145,8 @@ export class TerrainRenderer {
     const cx1 = Math.floor((view.x + view.w) / CHUNK);
     const cy1 = Math.floor((view.y + view.h) / CHUNK);
     ctx.imageSmoothingEnabled = false;
-    for (let cy = cy0; cy <= cy1; cy += 1) for (let cx = cx0; cx <= cx1; cx += 1) ctx.drawImage(this.chunk(cx, cy), cx * CHUNK, cy * CHUNK);
+    // Each chunk overlaps its neighbours by a pixel so no seam shows at fractional zoom.
+    for (let cy = cy0; cy <= cy1; cy += 1) for (let cx = cx0; cx <= cx1; cx += 1) ctx.drawImage(this.chunk(cx, cy), cx * CHUNK, cy * CHUNK, CHUNK + 1, CHUNK + 1);
     this.drawWater(ctx, view, time);
   }
 
