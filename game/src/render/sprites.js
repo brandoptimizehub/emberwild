@@ -2,6 +2,7 @@
 // draw function takes a 2D context in world space and draws its subject at its own position.
 
 const TAU = Math.PI * 2;
+const STALKER_SCALE = 1.3;
 
 function ellipse(ctx, x, y, rx, ry, fill, rot = 0) {
   ctx.beginPath();
@@ -316,10 +317,11 @@ export function drawCreature(ctx, c, time) {
   else drawStalker(ctx, c, time);
   if (c.hp < c.maxHp && c.kind !== 'hare') {
     const w = c.radius * 2;
+    const y = c.y - c.radius - (c.kind === 'stalker' ? 31 : 22);
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(c.x - w / 2 - 1, c.y - c.radius - 22, w + 2, 5);
+    ctx.fillRect(c.x - w / 2 - 1, y, w + 2, 5);
     ctx.fillStyle = c.kind === 'stalker' ? '#7cf3ff' : '#e05a4a';
-    ctx.fillRect(c.x - w / 2, c.y - c.radius - 21, w * Math.max(0, c.hp / c.maxHp), 3);
+    ctx.fillRect(c.x - w / 2, y + 1, w * Math.max(0, c.hp / c.maxHp), 3);
   }
 }
 
@@ -399,52 +401,123 @@ function drawStalker(ctx, c, time) {
     ctx.quadraticCurveTo(c.x + bx * 16 - by * wave, c.y - 6 + by * 16 + bx * wave, c.x + bx * 28 + (i - 1.5) * 5, c.y + by * 28 + 2 + (i - 1.5) * 3);
     ctx.stroke();
   }
-  drawShadow(ctx, c.x, c.y + 6, 14, 5);
-  const bob = Math.sin(c.anim * 2) * 2;
-  const body = c.flash > 0 ? '#e8fbff' : '#1b1430';
-  ellipse(ctx, c.x, c.y - 10 + bob, 11, 15, body);
-  ellipse(ctx, c.x, c.y - 4 + bob, 13, 8, c.flash > 0 ? '#e8fbff' : '#251a3d');
-  // Long forelimbs reaching ahead.
-  ctx.strokeStyle = '#120c20';
-  ctx.lineWidth = 3.5;
-  const reach = c.lunge > 0 ? 18 : 12;
-  for (const side of [-1, 1]) {
-    const sw = Math.sin(c.anim * 3 + side) * 4;
-    ctx.beginPath();
-    ctx.moveTo(c.x + side * 8, c.y - 10 + bob);
-    ctx.lineTo(c.x + Math.cos(h) * reach + side * 10 - Math.sin(h) * sw, c.y + Math.sin(h) * reach + 2 + bob);
-    ctx.stroke();
-  }
-  ellipse(ctx, c.x + Math.cos(h) * 3, c.y - 22 + bob, 8, 7, body);
+  drawShadow(ctx, c.x, c.y + 6, 18, 6);
+  poseStalker(ctx, c);
+  const hit = c.flash > 0;
+  drawStalkerArm(ctx, c, -1, hit ? '#fff' : '#161326');
+  traceStalkerBody(ctx);
+  ctx.fillStyle = hit ? '#fff' : '#241b37';
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = 'rgba(124,243,255,0.5)';
+  ctx.stroke();
+  drawStalkerArm(ctx, c, 1, hit ? '#fff' : '#211931');
   if (c.burn > 0) {
     ctx.globalAlpha = fade * (0.5 + Math.sin(time * 30) * 0.3);
     ctx.strokeStyle = '#ff8a2a';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y - 10 + bob, 12, 16, 0, 0, TAU);
+    ctx.ellipse(-2, -13, 13, 16, 0, 0, TAU);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-/** Drawn above the darkness: the eyes that give a stalker away at night. */
+/** Anchor the mirrored, bobbing stalker to its world position. */
+function poseStalker(ctx, c) {
+  const face = Math.cos(c.heading) >= 0 ? 1 : -1;
+  ctx.translate(c.x, c.y + Math.sin(c.anim * 2) * 2);
+  ctx.scale(face * STALKER_SCALE, STALKER_SCALE);
+}
+
+/** Trace the hunched spine and the open, hooked jaw in profile. */
+function traceStalkerBody(ctx) {
+  ctx.beginPath();
+  ctx.moveTo(-12, 6);
+  ctx.quadraticCurveTo(-17, -5, -13, -16);
+  ctx.lineTo(-12, -23);
+  ctx.lineTo(-9, -22);
+  ctx.lineTo(-6, -29);
+  ctx.lineTo(-3, -26);
+  ctx.quadraticCurveTo(2, -27, 6, -21);
+  ctx.quadraticCurveTo(13, -25, 17, -19);
+  ctx.lineTo(21, -15);
+  ctx.lineTo(16, -14);
+  ctx.lineTo(14, -11);
+  ctx.lineTo(13, -15);
+  ctx.lineTo(9, -14);
+  ctx.lineTo(15, -8);
+  ctx.lineTo(18, -10);
+  ctx.lineTo(17, -5);
+  ctx.quadraticCurveTo(9, -5, 6, -11);
+  ctx.quadraticCurveTo(1, -6, 2, 1);
+  ctx.lineTo(-3, 9);
+  ctx.lineTo(-8, 9);
+  ctx.lineTo(-6, 1);
+  ctx.lineTo(-10, 7);
+  ctx.closePath();
+}
+
+/** Fill and edge one forelimb. */
+function drawStalkerArm(ctx, c, side, fill) {
+  traceStalkerArm(ctx, c, side);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = 'rgba(124,243,255,0.38)';
+  ctx.stroke();
+}
+
+/** Trace a bent forelimb with three tapered claws at its reaching tip. */
+function traceStalkerArm(ctx, c, side) {
+  const swing = Math.sin(c.anim * 3 + side) * 3;
+  const wristX = (c.lunge > 0 ? 23 : 17) + side * 3;
+  const wristY = 2 + Math.sin(c.heading) * 9 + side * 5 + swing;
+  const shoulderX = -3 - side * 4;
+  const elbowX = shoulderX + 5;
+  const elbowY = wristY + 8;
+  ctx.beginPath();
+  ctx.moveTo(shoulderX, -19 + side * 3);
+  ctx.lineTo(elbowX + 3, elbowY - 4);
+  ctx.lineTo(wristX, wristY - 2);
+  ctx.lineTo(wristX + 5, wristY - 6);
+  ctx.lineTo(wristX + 4, wristY - 2);
+  ctx.lineTo(wristX + 8, wristY);
+  ctx.lineTo(wristX + 3, wristY + 1);
+  ctx.lineTo(wristX + 5, wristY + 5);
+  ctx.lineTo(wristX, wristY + 2);
+  ctx.lineTo(elbowX, elbowY);
+  ctx.quadraticCurveTo(shoulderX - 5, elbowY - 5, shoulderX - 4, -14 + side * 3);
+  ctx.closePath();
+}
+
+/** Draw the stalker's eyes and faint cold rim above the darkness. */
 export function drawStalkerGlow(ctx, c, time) {
   const fade = 1 - Math.min(1, c.fading / 1.4);
-  const bob = Math.sin(c.anim * 2) * 2;
-  const h = c.heading;
-  const ex = c.x + Math.cos(h) * 6;
-  const ey = c.y - 23 + bob;
+  const ex = 12;
+  const ey = -19;
   const blink = Math.sin(time * 0.9 + c.id * 3) > 0.97 ? 0.2 : 1;
   ctx.save();
+  poseStalker(ctx, c);
   ctx.globalAlpha = fade;
-  const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, 16);
-  g.addColorStop(0, 'rgba(124,243,255,0.55)');
+  traceStalkerBody(ctx);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = 'rgba(124,243,255,0.28)';
+  ctx.stroke();
+  traceStalkerArm(ctx, c, 1);
+  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = 'rgba(124,243,255,0.20)';
+  ctx.stroke();
+  const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, 12);
+  g.addColorStop(0, 'rgba(124,243,255,0.48)');
   g.addColorStop(1, 'rgba(124,243,255,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(ex - 16, ey - 16, 32, 32);
-  ctx.fillStyle = '#d9fdff';
-  ellipse(ctx, ex - 3.2, ey, 2.2, 1.6 * blink, '#d9fdff', -0.3);
-  ellipse(ctx, ex + 3.2, ey, 2.2, 1.6 * blink, '#d9fdff', 0.3);
+  ctx.fillRect(ex - 12, ey - 12, 24, 24);
+  ellipse(ctx, ex - 2.5, ey, 1.8, 1.4 * blink, '#d9fdff', -0.3);
+  ellipse(ctx, ex + 2.5, ey, 1.8, 1.4 * blink, '#d9fdff', 0.3);
   ctx.restore();
 }
 
@@ -470,6 +543,9 @@ export function drawPlayer(ctx, p, heldId, time) {
   ctx.closePath();
   ctx.fillStyle = p.hurt > 0 ? '#ff8a8a' : '#c4482b';
   ctx.fill();
+  ctx.strokeStyle = '#351e21';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.fillStyle = '#8f2f1c';
   ctx.fillRect(p.x - 9, p.y + 1 + bob, 18, 3);
   ctx.strokeStyle = '#8a5a34';
@@ -481,16 +557,20 @@ export function drawPlayer(ctx, p, heldId, time) {
   ellipse(ctx, p.x + 7 * side, p.y - 1 + bob, 4, 3.5, '#a0703f');
   // Head and hood.
   const hy = p.y - 19 + bob;
+  circle(ctx, p.x, hy, 8, '#351e21');
+  circle(ctx, p.x, hy, 6.6, '#9a3520');
   if (facingUp) {
-    circle(ctx, p.x, hy, 7, '#9a3520');
+    ctx.beginPath();
+    ctx.arc(p.x, hy, 5.7, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.strokeStyle = '#fff0cd';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
   } else {
-    circle(ctx, p.x, hy, 7, '#9a3520');
-    ellipse(ctx, p.x + side * 1.5, hy + 1.5, 5, 4.8, '#e2b48a');
+    ellipse(ctx, p.x + side, hy + 0.8, 5.8, 5.7, '#fff0cd');
+    ellipse(ctx, p.x + side * 1.3, hy + 1.5, 4.3, 4.2, '#e2b48a');
     ctx.fillStyle = '#2a1c14';
     ctx.fillRect(p.x + side * 1.5 - 2.6, hy + 0.5, 1.6, 2);
     ctx.fillRect(p.x + side * 1.5 + 1.2, hy + 0.5, 1.6, 2);
-    ctx.fillStyle = '#d9a12a';
-    ctx.fillRect(p.x - 7, hy - 4, 14, 2);
   }
   if (!facingUp) drawArmAndTool(ctx, p, heldId, time, bob);
 }
@@ -516,21 +596,26 @@ function drawArmAndTool(ctx, p, heldId, time, bob) {
 function drawHeldTool(ctx, id, time) {
   if (!id) return;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   if (id === 'axe' || id === 'pick') {
-    ctx.strokeStyle = '#7a5230';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = id === 'axe' ? '#b98b55' : '#7a5230';
+    ctx.lineWidth = id === 'axe' ? 4 : 3;
     ctx.beginPath();
     ctx.moveTo(-4, 0);
     ctx.lineTo(16, 0);
     ctx.stroke();
-    ctx.fillStyle = id === 'axe' ? '#4b5563' : '#9ca3af';
+    ctx.fillStyle = id === 'axe' ? '#aebac6' : '#9ca3af';
     if (id === 'axe') {
       ctx.beginPath();
-      ctx.moveTo(12, -2);
-      ctx.lineTo(19, -9);
-      ctx.lineTo(21, 1);
+      ctx.moveTo(11, -2);
+      ctx.lineTo(19, -10);
+      ctx.quadraticCurveTo(23, -6, 23, 2);
+      ctx.lineTo(13, 3);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#25242e';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.moveTo(15, -10);
@@ -541,18 +626,21 @@ function drawHeldTool(ctx, id, time) {
     }
   } else if (id === 'spear') {
     ctx.strokeStyle = '#c9a36b';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
     ctx.moveTo(-10, 0);
     ctx.lineTo(26, 0);
     ctx.stroke();
-    ctx.fillStyle = '#3d4450';
+    ctx.fillStyle = '#b0c3cf';
     ctx.beginPath();
-    ctx.moveTo(24, -4);
-    ctx.lineTo(34, 0);
-    ctx.lineTo(24, 4);
+    ctx.moveTo(23, -5);
+    ctx.lineTo(35, 0);
+    ctx.lineTo(23, 5);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#25242e';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
   } else if (id === 'torch') {
     ctx.strokeStyle = '#6b4526';
     ctx.lineWidth = 3;

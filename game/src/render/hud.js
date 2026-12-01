@@ -46,16 +46,22 @@ export function drawHud(ctx, w, h, game, ui, time) {
   const rows = [];
   drawMeters(ctx, game, s, time);
   drawDial(ctx, w, game, s);
-  drawHotbar(ctx, w, h, game, s, time);
-  drawMinimap(ctx, w, h, game, ui.minimap, s);
+  const hotbarTop = drawHotbar(ctx, w, h, game, s, time);
+  if (!ui.staged) {
+    drawHeldPrompt(ctx, w, hotbarTop, game.inventory.held, s);
+    drawMinimap(ctx, w, h, game, ui.minimap, s);
+  }
   if (ui.craftOpen) rows.push(...drawCraftPanel(ctx, h, game, ui, s, time));
   else {
-    drawGoals(ctx, game, s);
-    panel(ctx, 14 * s, LEFT_CONTROLS_Y * s, 132 * s, 32 * s, 0.6);
-    text(ctx, "[C]  Craft", 30 * s, (LEFT_CONTROLS_Y + 16) * s, 14 * s);
+    if (!ui.staged || ui.goals) drawGoals(ctx, game, s);
+    if (!ui.staged) {
+      panel(ctx, 14 * s, LEFT_CONTROLS_Y * s, 132 * s, 32 * s, 0.6);
+      text(ctx, "[C]  Craft", 30 * s, (LEFT_CONTROLS_Y + 16) * s, 14 * s);
+    }
   }
   drawToasts(ctx, w, h, game, s);
-  if (ui.caption) drawCaption(ctx, w, h, ui.caption, s);
+  if (ui.caption && ui.staged) drawStagedCaption(ctx, w, ui.caption, s);
+  else if (ui.caption) drawCaption(ctx, w, h, ui.caption, s);
   else drawBanner(ctx, w, h, game, s);
   return rows;
 }
@@ -225,7 +231,11 @@ function drawHotbar(ctx, w, h, game, s, time) {
       ctx.fillRect(x + 6 * s, y0 + size - 7 * s, (size - 12 * s) * life, 3 * s);
     }
   }
-  const held = inv.held;
+  return y0;
+}
+
+/** Show the selected item's name and action above the hotbar. */
+function drawHeldPrompt(ctx, w, y0, held, s) {
   if (held) {
     const def = ITEMS[held.id];
     const how = def.kind === 'food' ? 'Right click to eat' : def.kind === 'build' ? 'Right click to build' : def.kind === 'tool' ? 'Left click to use' : 'Material';
@@ -351,7 +361,35 @@ function drawToasts(ctx, w, h, game, s) {
   });
 }
 
-/** Fit a centered screenshot caption between the HUD panels, or below them on narrow screens. */
+/** Center a single-line pill in the gap between the meters and day dial. */
+function drawStagedCaption(ctx, w, caption, s) {
+  const gap = 10 * s;
+  const left = METERS_RIGHT * s + gap;
+  const right = w - DIAL_RIGHT_INSET * s - gap;
+  const fitsBetweenPanels = right - left >= 120 * s;
+  const center = fitsBetweenPanels ? (left + right) / 2 : w / 2;
+  const maxWidth = fitsBetweenPanels ? right - left : w - 2 * gap;
+  const y = fitsBetweenPanels ? 29 * s : (METERS_STATUS_Y + 23) * s;
+  const height = 30 * s;
+  const padding = Math.min(12 * s, maxWidth / 4);
+  const line = caption.trim().replace(/\s+/g, ' ');
+  ctx.save();
+  ctx.font = `bold ${22 * s}px ${FONT}`;
+  const measured = ctx.measureText(line).width;
+  const width = Math.min(maxWidth, measured + 2 * padding);
+  const size = 22 * s * Math.min(1, (width - 2 * padding) / Math.max(1, measured));
+  ctx.beginPath();
+  ctx.roundRect(center - width / 2, y - height / 2, width, height, height / 2);
+  ctx.fillStyle = 'rgba(20,16,15,0.93)';
+  ctx.fill();
+  ctx.lineWidth = s;
+  ctx.strokeStyle = EDGE;
+  ctx.stroke();
+  text(ctx, line, center, y, size, '#fff1d5', 'center');
+  ctx.restore();
+}
+
+/** Fit a centered caption between the HUD panels, or below them on narrow screens. */
 function drawCaption(ctx, w, h, caption, s) {
   const center = w / 2;
   const gap = 12 * s;

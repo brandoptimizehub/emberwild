@@ -22,7 +22,7 @@ export class Lighting {
     }
     const g = this.dark.getContext('2d');
     const [r, gg, b] = clock.tint;
-    const alpha = Math.min(0.94, clock.darkness + weather.rain * 0.12 + weather.fog * 0.08);
+    const alpha = Math.min(0.86, clock.darkness + weather.rain * 0.12 + weather.fog * 0.08);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, dw, dh);
     g.fillStyle = `rgba(${r},${gg},${b},${alpha})`;
@@ -89,13 +89,13 @@ export class Lighting {
       for (let y = oy; y < h; y += tw) for (let x = ox; x < w; x += tw) ctx.drawImage(this.fog, x, y);
       ctx.restore();
     }
-    const want = Math.floor(weather.rain * 420);
+    const want = Math.floor(weather.rain * 310);
     while (this.drops.length < want) this.drops.push({ x: Math.random() * w, y: Math.random() * h, z: 0.5 + Math.random() * 0.8 });
     if (this.drops.length > want) this.drops.length = want;
     if (want > 0) {
       const slant = Math.cos(weather.windAngle) * weather.wind * 0.6;
-      ctx.strokeStyle = 'rgba(190,215,235,0.55)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(190,215,235,0.48)';
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
       for (const d of this.drops) {
         d.y += 900 * d.z * dt;

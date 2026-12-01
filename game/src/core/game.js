@@ -405,7 +405,8 @@ export class Game {
     if (this.inventory.take('wood', 1)) {
       const was = fire.fuel;
       fire.fuel = Math.min(FIRE_FUEL_MAX, fire.fuel + 30);
-      fx.float(was <= 0 ? 'Rekindled' : '+Fuel', fire.x, fire.y - 30, '#ffb347', 1);
+      fx.float(was <= 0 ? 'Rekindled' : '+30 Fuel', fire.x - 18, fire.y - 34, '#ffb347', 1.4);
+      fx.float('-1 Driftwood', p.x + 22, p.y - 52, '#e8c79a', 1.4);
       fx.sound('ignite', fire.x, fire.y);
       for (let i = 0; i < 6; i += 1) fx.ember(fire.x, fire.y - 6);
     } else fx.float('Needs Driftwood', fire.x, fire.y - 30, '#ff8a7a', 1);
