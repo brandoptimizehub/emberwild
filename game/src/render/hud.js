@@ -7,6 +7,10 @@ import { drawItemIcon } from './icons.js';
 export const FONT = 'Trebuchet MS, Segoe UI, sans-serif';
 const INK = '#f5e6c4';
 const EDGE = '#c99a4a';
+const METERS_RIGHT = 264;
+const METERS_STATUS_Y = 166;
+const LEFT_CONTROLS_Y = 184;
+const DIAL_RIGHT_INSET = 190;
 
 /** A rounded panel of dark driftwood with an ember-gold rim. */
 export function panel(ctx, x, y, w, h, alpha = 0.78) {
@@ -47,11 +51,12 @@ export function drawHud(ctx, w, h, game, ui, time) {
   if (ui.craftOpen) rows.push(...drawCraftPanel(ctx, h, game, ui, s, time));
   else {
     drawGoals(ctx, game, s);
-    panel(ctx, 14 * s, 160 * s, 132 * s, 32 * s, 0.6);
-    text(ctx, "[C]  Craft", 30 * s, 176 * s, 14 * s);
+    panel(ctx, 14 * s, LEFT_CONTROLS_Y * s, 132 * s, 32 * s, 0.6);
+    text(ctx, "[C]  Craft", 30 * s, (LEFT_CONTROLS_Y + 16) * s, 14 * s);
   }
   drawToasts(ctx, w, h, game, s);
-  drawBanner(ctx, w, h, game, s);
+  if (ui.caption) drawCaption(ctx, w, h, ui.caption, s);
+  else drawBanner(ctx, w, h, game, s);
   return rows;
 }
 
@@ -59,41 +64,48 @@ function drawMeters(ctx, game, s, time) {
   const p = game.player;
   const x = 14 * s;
   const y = 14 * s;
-  panel(ctx, x, y, 236 * s, 116 * s);
+  panel(ctx, x, y, (METERS_RIGHT - 14) * s, 138 * s, 0.9);
   const bars = [
     ['heart', p.health / PLAYER.maxHealth, '#e0483e', 'Health'],
     ['hunger', p.hunger / PLAYER.maxHunger, '#f0a531', 'Hunger'],
     ['warmth', p.warmth / PLAYER.maxWarmth, p.warmth < 30 ? '#7cc8ff' : '#ff7a2f', 'Warmth'],
   ];
   bars.forEach(([icon, v, color, label], i) => {
-    const by = y + 22 * s + i * 30 * s;
-    const pulse = v < 0.25 ? 0.6 + Math.sin(time * 10) * 0.4 : 1;
-    drawMeterIcon(ctx, icon, x + 22 * s, by, 9 * s, color);
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    const by = y + 25 * s + i * 35 * s;
+    const pulse = v < 0.25 ? 0.8 + Math.sin(time * 10) * 0.2 : 1;
+    const bx = x + 106 * s;
+    const fillWidth = 88 * s * Math.max(0, Math.min(1, v));
+    drawMeterIcon(ctx, icon, x + 21 * s, by, 10 * s, color);
+    text(ctx, label, x + 37 * s, by, 17 * s, '#fff1d5');
+    ctx.fillStyle = '#110d0a';
     ctx.beginPath();
-    ctx.roundRect(x + 40 * s, by - 8 * s, 150 * s, 16 * s, 5 * s);
+    ctx.roundRect(bx, by - 12 * s, 92 * s, 24 * s, 5 * s);
     ctx.fill();
+    ctx.lineWidth = s;
+    ctx.strokeStyle = 'rgba(201,154,74,0.6)';
+    ctx.stroke();
     ctx.save();
     ctx.globalAlpha = pulse;
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.roundRect(x + 42 * s, by - 6 * s, 146 * s * Math.max(0, v), 12 * s, 4 * s);
+    ctx.roundRect(bx + 2 * s, by - 10 * s, fillWidth, 20 * s, 4 * s);
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(x + 44 * s, by - 5 * s, 142 * s * Math.max(0, v), 3 * s);
+    ctx.fillRect(bx + 4 * s, by - 8 * s, Math.max(0, fillWidth - 4 * s), 4 * s);
     ctx.restore();
-    text(ctx, label, x + 46 * s, by + 0.5, 11 * s, 'rgba(20,12,6,0.85)', 'left');
-    text(ctx, String(Math.ceil(v * 100)), x + 214 * s, by, 13 * s, INK, 'center');
+    text(ctx, String(Math.ceil(v * 100)), x + 237 * s, by, 20 * s, '#fff1d5', 'right');
   });
   // Stamina: a thin line under the meters.
-  const sy = y + 104 * s;
+  const sy = y + 120 * s;
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.fillRect(x + 40 * s, sy, 150 * s, 4 * s);
   ctx.fillStyle = '#e8e07a';
   ctx.fillRect(x + 40 * s, sy, 150 * s * (p.stamina / PLAYER.maxStamina), 4 * s);
-  if (game.warning) text(ctx, game.warning === 'freezing' ? 'FREEZING' : 'STARVING', x + 118 * s, y + 132 * s, 13 * s, game.warning === 'freezing' ? '#9fe0ff' : '#ffb35a', 'center');
-  else if (p.nearFire) text(ctx, 'Warmed by the fire', x + 118 * s, y + 132 * s, 12 * s, '#ffcf8a', 'center', 'normal');
-  else if (p.sheltered) text(ctx, 'Sheltered', x + 118 * s, y + 132 * s, 12 * s, '#cfe7a0', 'center', 'normal');
+  const statusX = (14 + METERS_RIGHT) * s / 2;
+  const statusY = METERS_STATUS_Y * s;
+  if (game.warning) text(ctx, game.warning === 'freezing' ? 'FREEZING' : 'STARVING', statusX, statusY, 13 * s, game.warning === 'freezing' ? '#9fe0ff' : '#ffb35a', 'center');
+  else if (p.nearFire) text(ctx, 'Warmed by the fire', statusX, statusY, 12 * s, '#ffcf8a', 'center', 'normal');
+  else if (p.sheltered) text(ctx, 'Sheltered', statusX, statusY, 12 * s, '#cfe7a0', 'center', 'normal');
 }
 
 function drawMeterIcon(ctx, kind, x, y, r, color) {
@@ -123,9 +135,9 @@ function drawMeterIcon(ctx, kind, x, y, r, color) {
 function drawDial(ctx, w, game, s) {
   const clock = game.clock;
   const r = 34 * s;
-  const cx = w - 14 * s - r - 96 * s;
+  const cx = w - DIAL_RIGHT_INSET * s + r + 12 * s;
   const cy = 14 * s + r + 8 * s;
-  panel(ctx, cx - r - 12 * s, 14 * s, r * 2 + 120 * s, r * 2 + 16 * s);
+  panel(ctx, cx - r - 12 * s, 14 * s, r * 2 + 120 * s, r * 2 + 16 * s, 0.9);
   // Sky wedge: day half gold-blue, night half indigo.
   ctx.save();
   ctx.beginPath();
@@ -160,14 +172,18 @@ function drawDial(ctx, w, game, s) {
   ctx.strokeStyle = EDGE;
   ctx.stroke();
   const tx = cx + r + 14 * s;
-  text(ctx, `Day ${clock.day}`, tx, cy - 18 * s, 18 * s);
+  text(ctx, `Day ${clock.day}`, tx, cy - 22 * s, 23 * s, '#fff1d5');
   const phase = clock.phase[0].toUpperCase() + clock.phase.slice(1);
-  text(ctx, phase, tx, cy + 2 * s, 13 * s, isNight ? '#a8b8ff' : '#ffd98a');
+  ctx.beginPath();
+  ctx.roundRect(tx - 3 * s, cy - 8 * s, 76 * s, 25 * s, 10 * s);
+  ctx.fillStyle = isNight ? '#36345c' : '#713b1b';
+  ctx.fill();
+  text(ctx, phase, tx + 35 * s, cy + 4 * s, 19 * s, isNight ? '#edf0ff' : '#ffe0a1', 'center');
   if (clock.isNight) {
     const left = Math.ceil(clock.untilDawn);
-    text(ctx, `Dawn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tx, cy + 20 * s, 12 * s, '#cfd6ff', 'left', 'normal');
+    text(ctx, `Dawn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tx, cy + 28 * s, 12 * s, '#cfd6ff', 'left', 'normal');
   } else {
-    text(ctx, game.weather.label, tx, cy + 20 * s, 12 * s, '#cfe3ef', 'left', 'normal');
+    text(ctx, game.weather.label, tx, cy + 28 * s, 12 * s, '#cfe3ef', 'left', 'normal');
   }
 }
 
@@ -190,10 +206,16 @@ function drawHotbar(ctx, w, h, game, s, time) {
     ctx.fill();
     ctx.lineWidth = sel ? 3 * s : 1.5 * s;
     ctx.strokeStyle = sel ? '#ffcf6b' : 'rgba(201,154,74,0.55)';
+    ctx.save();
+    if (sel) {
+      ctx.shadowColor = '#ff9f36';
+      ctx.shadowBlur = 13 * s;
+    }
     ctx.stroke();
+    ctx.restore();
+    if (slot) drawItemIcon(ctx, slot.id, x + size / 2, y0 + size / 2, size * 0.76, time);
     text(ctx, String(i + 1), x + 7 * s, y0 + 9 * s, 10 * s, 'rgba(245,230,196,0.6)');
     if (!slot) continue;
-    drawItemIcon(ctx, slot.id, x + size / 2, y0 + size / 2, size * 0.66, time);
     if (slot.n > 1) text(ctx, String(slot.n), x + size - 6 * s, y0 + size - 10 * s, 13 * s, '#fff', 'right');
     if (slot.id === 'torch') {
       const life = (slot.life ?? TORCH_LIFE) / TORCH_LIFE;
@@ -218,7 +240,7 @@ function drawGoals(ctx, game, s) {
   const cur = obj.current;
   const next = obj.list.slice(1, 3);
   const x = 14 * s;
-  const y = 202 * s;
+  const y = (LEFT_CONTROLS_Y + 42) * s;
   const w = 300 * s;
   const hgt = (cur.hint ? 92 : 72) * s + next.length * 18 * s;
   panel(ctx, x, y, w, hgt, 0.72);
@@ -246,10 +268,11 @@ function drawGoals(ctx, game, s) {
 function drawCraftPanel(ctx, h, game, ui, s, time) {
   const rows = [];
   const x = 14 * s;
-  const rowH = Math.min(44 * s, (h - 150 * s - 110 * s) / (RECIPES.length + 1));
+  const top = LEFT_CONTROLS_Y * s;
+  const rowH = Math.min(44 * s, (h - top - 110 * s) / (RECIPES.length + 1));
   const pw = 290 * s;
   const ph = 40 * s + RECIPES.length * rowH;
-  const y = Math.max(150 * s, h - ph - 96 * s);
+  const y = Math.max(top, h - ph - 96 * s);
   panel(ctx, x, y, pw, ph, 0.84);
   text(ctx, 'CRAFTING', x + 14 * s, y + 20 * s, 15 * s, '#ffcf6b');
   text(ctx, '[C] close', x + pw - 14 * s, y + 20 * s, 11 * s, 'rgba(245,230,196,0.6)', 'right', 'normal');
@@ -324,6 +347,35 @@ function drawToasts(ctx, w, h, game, s) {
     text(ctx, t.text, w / 2, h - 132 * s - (list.length - 1 - i) * 20 * s, 14 * s, t.color, 'center');
     ctx.restore();
   });
+}
+
+/** Fit a centered screenshot caption between the HUD panels, or below them on narrow screens. */
+function drawCaption(ctx, w, h, caption, s) {
+  const center = w / 2;
+  const gap = 12 * s;
+  const centeredWidth = 2 * Math.min(center - METERS_RIGHT * s, center - DIAL_RIGHT_INSET * s) - 2 * gap;
+  const betweenPanels = centeredWidth >= 120 * s;
+  const maxWidth = betweenPanels ? centeredWidth : w - 2 * gap;
+  const padding = Math.min(18 * s, maxWidth / 4);
+  ctx.save();
+  ctx.font = `bold ${38 * s}px ${FONT}`;
+  const measured = ctx.measureText(caption).width;
+  const size = 38 * s * Math.min(1, (maxWidth - 2 * padding) / Math.max(1, measured));
+  const width = Math.min(maxWidth, measured + 2 * padding);
+  const height = size + 14 * s;
+  const minY = betweenPanels ? gap : (METERS_STATUS_Y + 10) * s;
+  const y = Math.max(h * 0.11, minY + height / 2);
+  ctx.beginPath();
+  ctx.roundRect(center - width / 2, y - height / 2, width, height, height / 2);
+  ctx.fillStyle = 'rgba(24,18,14,0.86)';
+  ctx.fill();
+  ctx.lineWidth = 2 * s;
+  ctx.strokeStyle = EDGE;
+  ctx.stroke();
+  ctx.shadowColor = 'rgba(255,128,47,0.65)';
+  ctx.shadowBlur = 8 * s;
+  text(ctx, caption, center, y, size, INK, 'center');
+  ctx.restore();
 }
 
 function drawBanner(ctx, w, h, game, s) {

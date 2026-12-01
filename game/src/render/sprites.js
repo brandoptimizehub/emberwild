@@ -455,9 +455,9 @@ export function drawPlayer(ctx, p, heldId, time) {
   ctx.quadraticCurveTo(p.x - 11, p.y - 12 + bob, p.x, p.y - 15 + bob);
   ctx.quadraticCurveTo(p.x + 11, p.y - 12 + bob, p.x + 9, p.y + 4 + bob);
   ctx.closePath();
-  ctx.fillStyle = p.hurt > 0 ? '#ff8a8a' : '#2f7f7a';
+  ctx.fillStyle = p.hurt > 0 ? '#ff8a8a' : '#c4482b';
   ctx.fill();
-  ctx.fillStyle = '#25615d';
+  ctx.fillStyle = '#8f2f1c';
   ctx.fillRect(p.x - 9, p.y + 1 + bob, 18, 3);
   ctx.strokeStyle = '#8a5a34';
   ctx.lineWidth = 2;
@@ -469,9 +469,9 @@ export function drawPlayer(ctx, p, heldId, time) {
   // Head and hood.
   const hy = p.y - 19 + bob;
   if (facingUp) {
-    circle(ctx, p.x, hy, 7, '#23605c');
+    circle(ctx, p.x, hy, 7, '#9a3520');
   } else {
-    circle(ctx, p.x, hy, 7, '#23605c');
+    circle(ctx, p.x, hy, 7, '#9a3520');
     ellipse(ctx, p.x + side * 1.5, hy + 1.5, 5, 4.8, '#e2b48a');
     ctx.fillStyle = '#2a1c14';
     ctx.fillRect(p.x + side * 1.5 - 2.6, hy + 0.5, 1.6, 2);
@@ -491,7 +491,7 @@ function drawArmAndTool(ctx, p, heldId, time, bob) {
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate(a);
-  ctx.fillStyle = '#2f7f7a';
+  ctx.fillStyle = '#c4482b';
   ctx.fillRect(0, -2.5, 11, 5);
   circle(ctx, 12, 0, 3, '#e2b48a');
   ctx.translate(12, 0);

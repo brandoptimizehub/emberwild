@@ -55,6 +55,24 @@ function nearest(game, kinds) {
   return best;
 }
 
+/** An oak with open meadow around it, near the camp, so the castaway chopping it stays in view. */
+function loneTree(game) {
+  const p = game.player;
+  let best = null;
+  let bestScore = Infinity;
+  for (const r of game.resourcesNear(p.x, p.y, 520)) {
+    if (!r.alive || r.kind !== 'tree') continue;
+    let crowd = 0;
+    for (const o of game.resourcesNear(r.x, r.y, 90)) if (o !== r && o.alive && game.isSolid(o) && (o.x - r.x) ** 2 + (o.y - r.y) ** 2 < 90 * 90) crowd += 1;
+    const score = crowd * 1000 + Math.hypot(r.x - p.x, r.y - p.y);
+    if (score < bestScore) {
+      bestScore = score;
+      best = r;
+    }
+  }
+  return best;
+}
+
 /** Stage scene `name` on `game`; returns what the renderer needs to draw it. */
 export function stageShot(name, game, renderer) {
   const p = game.player;
@@ -74,9 +92,10 @@ export function stageShot(name, game, renderer) {
     p.hunger = 64;
     p.warmth = 88;
     p.health = 78;
-    // Walk to the nearest oak and chop at it while a boar charges in from the meadow.
-    const tree = nearest(game, ['tree', 'pine']);
+    // Walk to an oak standing clear in the meadow and chop it while a boar charges in.
+    const tree = loneTree(game);
     if (tree) {
+      clearCamp(game, tree.x - 60, tree.y + 10, 40);
       p.x = tree.x - 34;
       p.y = tree.y + 6;
     }
@@ -84,8 +103,15 @@ export function stageShot(name, game, renderer) {
     boar.aggro = 10;
     game.creatures.push(boar);
     game.creatures.push(makeCreature('hare', p.x - 160, p.y - 90, game.rng));
-    play(game, renderer, 0.9, () => ({ mx: tree ? tree.x : p.x + 30, my: tree ? tree.y - 10 : p.y, primary: true }));
-    return { ui: { staged: true, craftOpen: true, mouse: null } };
+    // Freeze a few frames after the oak gives up its wood, the pickup still rising.
+    const woodBefore = game.inventory.count('wood');
+    let after = -1;
+    play(game, renderer, 3, () => {
+      if (after < 0 && game.inventory.count('wood') > woodBefore) after = 0;
+      if (after >= 0) after += 1;
+      return { mx: tree ? tree.x : p.x + 30, my: tree ? tree.y - 10 : p.y, primary: after < 0 };
+    }, () => after >= 14);
+    return { ui: { staged: true, craftOpen: true, mouse: null, caption: 'Chop wood · craft tools, fire and walls' } };
   }
 
   if (name === 'dusk') {
@@ -101,16 +127,20 @@ export function stageShot(name, game, renderer) {
     game.structures.push(makeStructure('spikes', base.x - 96, base.y + 32));
     const boar = makeCreature('boar', base.x + 260, base.y - 60, game.rng);
     game.creatures.push(boar);
-    p.x = base.x + 70;
+    p.x = base.x + 90;
     p.y = base.y + 26;
     p.hunger = 52;
     p.warmth = 61;
     p.health = 70;
-    play(game, renderer, 1.2, () => ({ mx: base.x + 4 * 32, my: base.y + 64 }));
-    game.effects.toast('Crafted Palisade ×2', '#b8f28a');
-    game.effects.banner('Dusk', 'The light is failing. Tend your fire');
-    game.effects.bannerText.life = 2.6;
-    return { ui: { staged: true, craftOpen: false, mouse: null } };
+    // Set the next post with a right click, then aim at the gap after it, the ghost ready.
+    let frame = 0;
+    play(game, renderer, 1.1, () => {
+      frame += 1;
+      const placing = frame === 30;
+      const next = frame > 30 ? 5 : 4;
+      return { mx: base.x + next * 32, my: base.y + 64, secondary: placing };
+    });
+    return { ui: { staged: true, craftOpen: false, mouse: null, caption: 'Dusk · build the palisade before nightfall' } };
   }
 
   if (name === 'storm') {
@@ -119,19 +149,19 @@ export function stageShot(name, game, renderer) {
     give(game, [['torch', 1], ['spear', 1], ['ember', 3], ['wood', 7], ['meat', 2], ['stone', 4], ['lantern', 1], ['pick', 1]]);
     select(game, 'torch');
     game.inventory.slots[game.inventory.selected].life = TORCH_LIFE * 0.6;
-    game.structures.push(makeStructure('lantern', camp.x - 120, camp.y - 40));
+    game.structures.push(makeStructure('lantern', camp.x - 80, camp.y - 20));
     p.x = camp.x + 30;
     p.y = camp.y + 20;
     p.hunger = 40;
     p.warmth = 34;
     p.health = 58;
-    for (const [dx, dy] of [[170, -40], [-60, 170], [150, 130]]) {
+    for (const [dx, dy] of [[160, -30], [40, 160], [150, 110]]) {
       const c = makeCreature('stalker', p.x + dx, p.y + dy, game.rng);
       game.creatures.push(c);
     }
     play(game, renderer, 2.2, (t) => ({ mx: p.x + 120, my: p.y + 60, ax: t < 1 ? -0.4 : 0, ay: t < 1 ? -0.3 : 0 }));
     game.weather.flash = 0.35;
-    return { ui: { staged: true, craftOpen: false, mouse: null } };
+    return { ui: { staged: true, craftOpen: false, mouse: null, caption: 'Squall · torchlight holds the gloam at bay' } };
   }
 
   // The cover: night three at a walled camp, the fire high, the gloam closing in.
@@ -167,5 +197,5 @@ export function stageShot(name, game, renderer) {
     return { mx: lunger.x, my: lunger.y, primary: near && landed < 0 };
   }, () => landed > 0 && frame - landed >= 5);
   void RECIPES;
-  return { ui: { staged: true, craftOpen: false, mouse: null } };
+  return { ui: { staged: true, craftOpen: false, mouse: null, caption: 'Night 3 · hold the palisade until dawn' } };
 }
