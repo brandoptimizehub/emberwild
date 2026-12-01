@@ -23,7 +23,7 @@ export function makeStructure(kind, x, y) {
     y,
     hp: STRUCTURE[kind].hp,
     maxHp: STRUCTURE[kind].hp,
-    fuel: kind === 'campfire' ? FIRE_FUEL_MAX * 0.75 : 0,
+    fuel: kind === 'campfire' ? FIRE_FUEL_MAX : 0,
     flash: 0,
     alive: true,
     cooking: 0,

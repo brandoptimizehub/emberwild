@@ -214,7 +214,7 @@ function drawHotbar(ctx, w, h, game, s, time) {
 function drawCraftPanel(ctx, h, game, ui, s, time) {
   const rows = [];
   const x = 14 * s;
-  const rowH = 44 * s;
+  const rowH = Math.min(44 * s, (h - 150 * s - 110 * s) / (RECIPES.length + 1));
   const pw = 290 * s;
   const ph = 40 * s + RECIPES.length * rowH;
   const y = Math.max(150 * s, h - ph - 96 * s);
@@ -318,8 +318,8 @@ function drawBanner(ctx, w, h, game, s) {
 export function drawTargetHint(ctx, game, toScreen, s) {
   const t = game.target;
   const p = game.player;
-  let fire = null;
-  for (const st of game.structures) if (st.kind === 'campfire' && (st.x - p.x) ** 2 + (st.y - p.y) ** 2 < 70 * 70) fire = st;
+  const fire = game.nearestFire();
+  void p;
   if (fire) {
     const [sx, sy] = toScreen(fire.x, fire.y - 40);
     const v = fire.fuel / FIRE_FUEL_MAX;

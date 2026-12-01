@@ -25,6 +25,8 @@ let craftOpen = false;
 let accumulator = 0;
 let last = performance.now();
 let titleTime = 0;
+/** One-shot actions waiting for the next simulation step, so a quick press is never lost. */
+let pending = null;
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -46,6 +48,12 @@ function titleGame() {
 function startRun() {
   game = new Game(seed + Math.floor(performance.now()) % 1000);
   renderer.attach(game);
+  renderer.updateCamera(0, game.player.x, game.player.y, true);
+  renderer.craftRows = [];
+  accumulator = 0;
+  pending = null;
+  input.mouse.left = false;
+  input.mouse.right = false;
   mode = 'play';
   craftOpen = false;
   sfx.unlock();
@@ -66,6 +74,7 @@ function buildCommand() {
   for (let i = 1; i <= 8; i += 1) if (input.pressed(String(i))) cmd.select = i - 1;
   if (input.wheel) cmd.select = (game.inventory.selected + input.wheel + 8) % 8;
   cmd.interact = input.pressed('e');
+  cmd.drop = input.pressed('q');
   // A click on the craft panel crafts instead of swinging.
   let onPanel = false;
   if (craftOpen) {
@@ -126,10 +135,21 @@ function frame(now) {
     if (input.pressed('c') || input.pressed('tab')) craftOpen = !craftOpen;
     accumulator += dt;
     let cmd = buildCommand();
+    // Carry one-shot presses over frames that run no step, so none is dropped.
+    if (pending) {
+      cmd.secondary ||= pending.secondary;
+      cmd.interact ||= pending.interact;
+      cmd.drop ||= pending.drop;
+      if (cmd.select < 0) cmd.select = pending.select;
+      if (cmd.craft < 0) cmd.craft = pending.craft;
+      cmd.primary ||= pending.primary;
+    }
+    pending = { secondary: cmd.secondary, interact: cmd.interact, drop: cmd.drop, select: cmd.select, craft: cmd.craft, primary: input.mouse.leftPressed && cmd.primary };
     while (accumulator >= STEP) {
       game.step(STEP, cmd);
+      pending = null;
       // One-shot presses act on the first step only.
-      cmd = { ...cmd, secondary: false, interact: false, select: -1, craft: -1 };
+      cmd = { ...cmd, secondary: false, interact: false, drop: false, select: -1, craft: -1 };
       accumulator -= STEP;
     }
     renderer.updateCamera(dt, cmd.mx, cmd.my);

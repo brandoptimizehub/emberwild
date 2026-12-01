@@ -103,6 +103,22 @@ export function generateIsland(seed) {
     }
   }
   const kept = resources.filter((r) => (r.x - spawn.x) ** 2 + (r.y - spawn.y) ** 2 > 40 * 40);
+  // Every island seeds a little flint and stone within a short walk of the start.
+  const starters = ['flintshard', 'flintshard', 'flintshard', 'pebbles', 'pebbles', 'sticks'];
+  for (let i = 0, tries = 0; i < starters.length && tries < 200; tries += 1) {
+    const a = rng() * Math.PI * 2;
+    const d = 3 + rng() * 5;
+    const tx = Math.floor(spawn.x / TILE + Math.cos(a) * d);
+    const ty = Math.floor(spawn.y / TILE + Math.sin(a) * d);
+    const t = tiles[ty * MAP_W + tx];
+    if (t !== T.GRASS && t !== T.SAND && t !== T.FOREST) continue;
+    const before = resources.length;
+    place(starters[i], tx, ty);
+    kept.push(resources[before]);
+    i += 1;
+  }
+  // And at least a few flint seams on the island for the pick to open.
+  if (!kept.some((r) => r.kind === 'flintrock')) kept.filter((r) => r.kind === 'rock').slice(0, 6).forEach((r) => (r.kind = 'flintrock'));
   return { tiles, shade, resources: kept, spawn };
 }
 

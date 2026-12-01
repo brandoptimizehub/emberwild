@@ -33,6 +33,7 @@ export class Lighting {
     for (const l of lights) {
       const [sx, sy] = toScreen(l.x, l.y);
       const rad = l.radius * zoom * scale * (l.faint ? 0.6 : 1);
+      if (sx * scale + rad < 0 || sy * scale + rad < 0 || sx * scale - rad > dw || sy * scale - rad > dh) continue;
       const grad = g.createRadialGradient(sx * scale, sy * scale, 0, sx * scale, sy * scale, rad);
       const core = l.faint ? 0.35 : 1;
       grad.addColorStop(0, `rgba(0,0,0,${core})`);
@@ -51,6 +52,7 @@ export class Lighting {
       if (l.faint || (!l.warm && !l.repels)) continue;
       const [sx, sy] = toScreen(l.x, l.y);
       const rad = l.radius * zoom * 0.8;
+      if (sx + rad < 0 || sy + rad < 0 || sx - rad > w || sy - rad > h) continue;
       const [cr, cg, cb] = l.color;
       const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad);
       grad.addColorStop(0, `rgba(${cr},${cg},${cb},${glowK * (l.warm ? 1 : 0.45)})`);

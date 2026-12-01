@@ -29,7 +29,7 @@ export const PLAYER = {
   reach: 46,
   swingTime: 0.32,
   baseDamage: 6,
-  hungerDrain: 100 / 260,
+  hungerDrain: 100 / 330,
   starveDamage: 2.2,
   coldDamage: 2.6,
   regen: 0.9,

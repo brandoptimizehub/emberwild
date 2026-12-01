@@ -14,7 +14,11 @@ export class Input {
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.down.clear());
+    window.addEventListener('blur', () => {
+      this.down.clear();
+      this.mouse.left = false;
+      this.mouse.right = false;
+    });
     canvas.addEventListener('mousemove', (e) => this.track(e));
     canvas.addEventListener('mousedown', (e) => {
       this.track(e);

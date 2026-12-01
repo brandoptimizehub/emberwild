@@ -114,7 +114,10 @@ export function updateCreature(c, dt, ctx) {
       ty = (c.y - near.light.y) / d;
       speed *= 1.3;
       c.state = 'flee';
-      if (c.hp <= 0) ctx.kill(c, 'fire');
+      if (c.hp <= 0) {
+        ctx.kill(c, 'fire');
+        return;
+      }
     } else if (near && near.ratio < 0.62) {
       // A torch: circle at its rim, waiting for the flame to gutter.
       const d = near.d || 1;
@@ -123,6 +126,12 @@ export function updateCreature(c, dt, ctx) {
       tx = ox * 0.8 - oy * 0.9;
       ty = oy * 0.8 + ox * 0.9;
       c.state = 'circle';
+    } else if (!p.dead && dToPlayer > def.sight && c.state !== 'hunt') {
+      c.state = 'prowl';
+      speed *= 0.45;
+      ({ tx, ty } = wander(c, dt, ctx.rng));
+      tx = tx * 0.6 + (dx / dToPlayer) * 0.4;
+      ty = ty * 0.6 + (dy / dToPlayer) * 0.4;
     } else if (!p.dead) {
       c.state = 'hunt';
       tx = dx / dToPlayer;

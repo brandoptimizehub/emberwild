@@ -42,7 +42,7 @@ export function drawTitle(ctx, w, h, time) {
     ['Left click', 'chop, mine, gather, strike'],
     ['Right click', 'eat food or build what you hold'],
     ['1 – 8 / wheel', 'choose from your satchel'],
-    ['C', 'craft   ·   E tend the fire / cook'],
+    ['C  /  E  /  Q', 'craft  ·  tend the fire, cook  ·  drop'],
   ];
   rows.forEach(([k, v], i) => {
     const y = py + 30 * s + i * 33 * s;

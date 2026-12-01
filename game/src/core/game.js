@@ -21,7 +21,7 @@ const PLACE_RANGE = 96;
 
 /** An empty command: stand still, press nothing. */
 export function idleCommand() {
-  return { ax: 0, ay: 0, mx: 0, my: 0, sprint: false, primary: false, secondary: false, interact: false, select: -1, craft: -1 };
+  return { ax: 0, ay: 0, mx: 0, my: 0, sprint: false, primary: false, secondary: false, interact: false, drop: false, select: -1, craft: -1 };
 }
 
 export class Game {
@@ -179,6 +179,7 @@ export class Game {
     this.updateTarget(cmd);
     if (cmd.primary && p.swingCooldown <= 0) this.swing();
     if (cmd.secondary) this.useHeld();
+    if (cmd.drop) this.discardHeld();
     if (cmd.interact) this.interact();
     this.burnTorch(dt);
 
@@ -211,7 +212,7 @@ export class Game {
       this.ghost = { kind: held.id, x: at.x, y: at.y, ok };
     }
     this.target = null;
-    const reach = this.reach() + 14;
+    const reach = this.reach() + 6;
     let best = Infinity;
     for (const c of this.creatures) {
       const d = dist2(cmd.mx, cmd.my, c.x, c.y);
@@ -250,10 +251,14 @@ export class Game {
     const hx = p.x + Math.cos(p.aim) * reach * 0.6;
     const hy = p.y + Math.sin(p.aim) * reach * 0.6;
 
-    // Creatures in the arc first.
-    let hit = null;
+    // The highlighted target first, then whatever is in the arc.
+    let hit = this.target && this.target.type === 'creature' && this.target.ref.alive ? this.target.ref : null;
     let best = Infinity;
-    for (const c of this.creatures) {
+    if (!hit && this.target && this.target.type === 'resource' && this.target.ref.alive) {
+      this.harvest(this.target.ref, tool, held);
+      return;
+    }
+    for (const c of hit ? [] : this.creatures) {
       const d = dist2(hx, hy, c.x, c.y);
       if (d < (reach * 0.7 + c.radius) ** 2 && d < best) {
         best = d;
@@ -375,17 +380,22 @@ export class Game {
   interact() {
     const p = this.player;
     const fx = this.effects;
-    const fire = this.structures.find((s) => s.kind === 'campfire' && dist2(p.x, p.y, s.x, s.y) < 70 * 70);
+    const fire = this.nearestFire();
     if (!fire) {
       fx.float('Nothing to tend here', p.x, p.y - 26, '#cfc6b0', 0.9);
       return;
     }
-    if (fire.fuel > 0 && this.inventory.count('meat') > 0 && this.inventory.hasRoom('cooked')) {
+    const low = fire.fuel < FIRE_FUEL_MAX * 0.3 && this.inventory.count('wood') > 0;
+    if (!low && fire.fuel > 0 && this.inventory.count('meat') > 0 && this.inventory.hasRoom('cooked')) {
       this.inventory.take('meat', 1);
       this.inventory.add('cooked', 1);
       fx.float('+1 Roast', fire.x, fire.y - 30, '#ffcf6b', 1.1);
       fx.smoke(fire.x, fire.y - 10, 5);
       fx.sound('craft', fire.x, fire.y);
+      return;
+    }
+    if (fire.fuel > FIRE_FUEL_MAX - 10) {
+      fx.float('The fire burns high', fire.x, fire.y - 30, '#ffcf8a', 1);
       return;
     }
     if (this.inventory.take('wood', 1)) {
@@ -395,6 +405,31 @@ export class Game {
       fx.sound('ignite', fire.x, fire.y);
       for (let i = 0; i < 6; i += 1) fx.ember(fire.x, fire.y - 6);
     } else fx.float('Needs Driftwood', fire.x, fire.y - 30, '#ff8a7a', 1);
+  }
+
+  /** The campfire closest to the castaway within tending reach, or null. */
+  nearestFire(range = 70) {
+    const p = this.player;
+    let best = null;
+    let bd = range * range;
+    for (const s of this.structures) {
+      if (s.kind !== 'campfire') continue;
+      const d = dist2(p.x, p.y, s.x, s.y);
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  /** Q: drop the held stack on the ground (it is lost to the island). */
+  discardHeld() {
+    const h = this.inventory.held;
+    if (!h) return;
+    this.inventory.slots[this.inventory.selected] = null;
+    this.effects.toast(`Dropped ${ITEMS[h.id].name}`, '#cfc6b0');
+    this.effects.dust(this.player.x, this.player.y + 8, '#bfa77a', 5);
   }
 
   /** Spend a recipe's cost for its output. */
@@ -407,12 +442,13 @@ export class Game {
       fx.toast(`Not enough for ${ITEMS[recipe.out].name}`, '#ff8a7a');
       return false;
     }
-    if (!this.inventory.hasRoom(recipe.out)) {
-      fx.toast('Your satchel is full', '#ff9b5a');
+    const before = this.inventory.slots.map((s) => (s ? { ...s } : null));
+    for (const [id, n] of Object.entries(recipe.cost)) this.inventory.take(id, n);
+    if (this.inventory.add(recipe.out, recipe.count) > 0) {
+      this.inventory.slots = before;
+      fx.toast('Your satchel is full. Q drops what you hold', '#ff9b5a');
       return false;
     }
-    for (const [id, n] of Object.entries(recipe.cost)) this.inventory.take(id, n);
-    this.inventory.add(recipe.out, recipe.count);
     if (recipe.out === 'torch') this.inventory.slots.forEach((s) => s && s.id === 'torch' && s.life === undefined && (s.life = TORCH_LIFE));
     this.stats.crafted += 1;
     fx.toast(`Crafted ${ITEMS[recipe.out].name}`, '#b8f28a');
@@ -449,6 +485,7 @@ export class Game {
     for (const c of this.creatures) {
       if (!c.alive) continue;
       updateCreature(c, dt, ctx);
+      if (!c.alive) continue;
       this.collide(c);
       // Spike traps bite whatever crosses them.
       if (c.kind !== 'hare' && c.spikeCooldown <= 0) {
@@ -528,7 +565,7 @@ export class Game {
     if (!this.clock.isNight) return;
     this.spawnTimer -= dt;
     const stalkers = this.creatures.filter((c) => c.kind === 'stalker').length;
-    const cap = Math.min(3 + this.clock.day * 2, 14);
+    const cap = Math.min(2 + this.clock.day * 2, 14);
     if (this.spawnTimer <= 0 && stalkers < cap) {
       this.spawnTimer = Math.max(2.5, 9 - this.clock.day);
       this.spawnStalker();
