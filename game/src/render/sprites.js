@@ -36,6 +36,10 @@ export function drawResource(ctx, r, time, wind) {
       drawShadow(ctx, x + 4, y + 4, 18 * s, 7 * s);
       ctx.fillStyle = '#6b4526';
       ctx.fillRect(x - 3.5, y - 16, 7, 18);
+      // A dark rim first, so each crown reads as one inked shape against the grass.
+      circle(ctx, x + sway - 6 * s, y - 24 * s, 13.6 * s, '#1b3418');
+      circle(ctx, x + sway + 7 * s, y - 26 * s, 13.6 * s, '#1b3418');
+      circle(ctx, x + sway, y - 34 * s, 14.6 * s, '#1b3418');
       circle(ctx, x + sway - 6 * s, y - 24 * s, 12 * s, '#2f5e2a');
       circle(ctx, x + sway + 7 * s, y - 26 * s, 12 * s, '#356a2e');
       circle(ctx, x + sway, y - 34 * s, 13 * s, '#3f7a34');
@@ -57,6 +61,15 @@ export function drawResource(ctx, r, time, wind) {
         ctx.closePath();
         ctx.fillStyle = ['#1f4a35', '#25573d', '#2d6646'][i];
         ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#11291d';
+        ctx.stroke();
+        // A sunlit edge on the left of each tier.
+        ctx.strokeStyle = 'rgba(150,210,140,0.35)';
+        ctx.beginPath();
+        ctx.moveTo(x + sway * (0.4 + i * 0.3) - w + 3, top + 14 * s);
+        ctx.lineTo(x + sway * (0.6 + i * 0.4), top - 3 * s);
+        ctx.stroke();
       }
       return;
     case 'rock':

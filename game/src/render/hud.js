@@ -267,11 +267,12 @@ function drawGoals(ctx, game, s) {
 /** The craft panel: each recipe with its cost, bright when affordable. Returns click rects. */
 function drawCraftPanel(ctx, h, game, ui, s, time) {
   const rows = [];
+  let hint = '';
   const x = 14 * s;
   const top = LEFT_CONTROLS_Y * s;
   const rowH = Math.min(44 * s, (h - top - 110 * s) / (RECIPES.length + 1));
   const pw = 290 * s;
-  const ph = 40 * s + RECIPES.length * rowH;
+  const ph = 62 * s + RECIPES.length * rowH;
   const y = Math.max(top, h - ph - 96 * s);
   panel(ctx, x, y, pw, ph, 0.84);
   text(ctx, 'CRAFTING', x + 14 * s, y + 20 * s, 15 * s, '#ffcf6b');
@@ -298,9 +299,10 @@ function drawCraftPanel(ctx, h, game, ui, s, time) {
       text(ctx, `${n}`, cx + 18 * s, ry + 31 * s, 11 * s, enough ? '#b8f28a' : '#ff8a7a', 'left');
       cx += 42 * s;
     }
-    if (hover) text(ctx, rec.hint, x + pw + 10 * s, ry + rowH / 2, 12 * s, '#ffe7b0', 'left', 'normal');
+    if (hover) hint = rec.hint;
     rows.push({ x, y: ry, w: pw, h: rowH, index: i });
   });
+  text(ctx, hint || 'Click a recipe to craft it', x + 14 * s, y + ph - 14 * s, 11 * s, hint ? '#ffe7b0' : 'rgba(245,230,196,0.5)', 'left', 'normal');
   return rows;
 }
 

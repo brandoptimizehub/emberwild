@@ -62,7 +62,8 @@ export class TerrainRenderer {
     small.width = n;
     small.height = n;
     small.getContext('2d').putImageData(img, 0, 0);
-    g.imageSmoothingEnabled = false;
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
     g.drawImage(small, 0, 0, CHUNK, CHUNK);
     this.decorate(g, cx, cy);
     return canvas;

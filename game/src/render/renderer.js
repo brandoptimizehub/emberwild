@@ -120,11 +120,11 @@ export class Renderer {
     this.lighting.drawWeather(ctx, w, h, g.weather, this.cam.x * z, this.cam.y * z, time, dt, g.clock.darkness);
     const s = Math.max(0.8, Math.min(1.5, h / 720));
     if (!ui.title && !g.over) {
-      this.drawThreatMarkers(ctx, g, s, time);
       if (!ui.staged) drawTargetHint(ctx, g, (x, y) => this.toScreen(x, y), s);
     }
     this.drawVignettes(ctx, g, w, h);
     if (!ui.title) this.craftRows = drawHud(ctx, w, h, g, { ...ui, minimap: this.terrain.minimapCanvas() }, time);
+    if (!ui.title && !g.over) this.drawThreatMarkers(ctx, g, s, time);
   }
 
   /** Draw the castaway a touch larger than life, so they read at a glance. */
